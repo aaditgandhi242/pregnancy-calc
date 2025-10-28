@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pregnancy Progress & Weekly Development</title>
+<style>
+  :root{
+    --bg:#fff; --muted:#6b7280; --brand:#0ea5a4; --accent:#06b6d4;
+    --card:#f8fafc; --glass: rgba(255,255,255,0.6);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  body{background:linear-gradient(180deg,#f6fbfb 0,#fff 60%);color:#0f172a;margin:0;padding:20px;display:flex;justify-content:center;}
+  .container{max-width:1100px;width:100%;display:grid;gap:20px;grid-template-columns:360px 1fr;}
+  .panel{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 6px 18px rgba(12,17,23,0.06);}
+  header.panel{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;}
+  header h1{font-size:18px;margin:0;}
+  .input-row{display:flex;flex-direction:column;gap:10px;}
+  label{font-size:13px;color:var(--muted);}
+  input[type="date"], input[type="number"], select{padding:10px;border-radius:8px;border:1px solid #e6eef0;font-size:14px;}
+  button.btn{background:var(--brand);color:white;border:none;padding:10px 12px;border-radius:8px;font-weight:600;cursor:pointer;}
+  .summary{display:flex;gap:18px;align-items:center}
+  /* progress circle */
+  .prog-wrap{width:150px;height:150px;display:flex;align-items:center;justify-content:center;position:relative}
+  .prog-wrap svg{transform:rotate(-90deg)}
+  .prog-num{position:absolute;text-align:center}
+  .prog-num .big{font-size:22px;font-weight:700}
+  .prog-num .small{color:var(--muted);font-size:12px}
+  /* details */
+  .due-card{padding:12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,250,250,0.9));}
+  .due-date{font-size:34px;font-weight:800;line-height:1;}
+  .meta{color:var(--muted);font-size:13px;margin-top:6px}
+  /* timeline list */
+  .timeline{padding:12px;display:grid;gap:10px;max-height:68vh;overflow:auto;}
+  .week{padding:12px;border-radius:10px;background:white;border:1px solid #eef3f4;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;cursor:pointer}
+  .week.current{border:2px solid var(--brand);background:linear-gradient(90deg, rgba(6,182,212,0.06), rgba(14,165,164,0.02));box-shadow:0 6px 18px rgba(6,182,212,0.06);}
+  .week h3{margin:0;font-size:14px}
+  .week p{margin:6px 0 0 0;color:var(--muted);font-size:13px}
+  .week .dates{font-size:12px;color:#0f172a;opacity:0.9}
+  .details{margin-top:12px;padding:10px;border-radius:8px;background:#fbfeff;border:1px dashed #e6f7f7;color:#0b2a2a}
+  footer{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+  @media (max-width:980px){.container{grid-template-columns:1fr;}.prog-wrap{width:120px;height:120px}}
+</style>
+</head>
+<body>
+  <div class="container">
+    <header class="panel">
+      <div>
+        <h1>Pregnancy Progress & Weekly Development</h1>
+        <div style="color:var(--muted);font-size:13px;margin-top:6px">Enter LMP, cycle length (days) or choose another method.</div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <small style="color:var(--muted)">Widget v1</small>
+      </div>
+    </header>
+
+    <!-- Left column: inputs + progress -->
+    <aside class="panel">
+      <div class="input-row">
+        <label for="calcMode">Calculation mode</label>
+        <select id="calcMode" aria-label="Calc mode">
+          <option value="lmp">LMP (Last Menstrual Period)</option>
+          <option value="conception">Conception date</option>
+          <option value="duedate">Known Due Date</option>
+          <option value="ultrasound">Ultrasound (weeks+days)</option>
+          <option value="ivf">IVF / transfer</option>
+        </select>
+
+        <div id="lmpBlock">
+          <label>First day of last menstrual period (LMP)</label>
+          <input id="lmp" type="date" />
+          <label>Average cycle length (days)</label>
+          <input id="cycle" type="number" min="20" max="45" value="28" />
+        </div>
+
+        <div id="conBlock" style="display:none">
+          <label>Conception date</label>
+          <input id="conception" type="date" />
+        </div>
+
+        <div id="dueBlock" style="display:none">
+          <label>Known due date</label>
+          <input id="knownDue" type="date" />
+        </div>
+
+        <div id="ultraBlock" style="display:none">
+          <label>Ultrasound gestational age</label>
+          <div style="display:flex;gap:8px">
+            <input id="ultraW" type="number" min="0" value="12" style="flex:1" placeholder="weeks"/>
+            <input id="ultraD" type="number" min="0" max="6" value="0" style="width:80px" placeholder="days"/>
+          </div>
+        </div>
+
+        <div id="ivfBlock" style="display:none">
+          <label>Transfer date</label>
+          <input id="transfer" type="date" />
+          <label>Embryo age at transfer (days)</label>
+          <input id="embAge" type="number" min="0" max="14" value="5" />
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="calcBtn" class="btn">Calculate</button>
+          <button id="resetBtn" class="btn" style="background:#e6eef0;color:#034048">Reset</button>
+        </div>
+      </div>
+
+      <hr style="margin:14px 0;border:none;border-top:1px solid #eef7f7"/>
+
+      <div class="summary" aria-live="polite">
+        <div class="prog-wrap" aria-hidden="false">
+          <svg width="150" height="150" viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="g1" x1="0" x2="1">
+                <stop offset="0" stop-color="#06b6d4"/><stop offset="1" stop-color="#0ea5a4"/>
+              </linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" stroke="#e6eef0" stroke-width="12" fill="none"></circle>
+            <circle id="progressArc" cx="60" cy="60" r="48" stroke="url(#g1)" stroke-width="12" stroke-linecap="round" fill="none"
+              stroke-dasharray="0 1000"></circle>
+          </svg>
+          <div class="prog-num">
+            <div class="big" id="pctText">—</div>
+            <div class="small">of pregnancy</div>
+          </div>
+        </div>
+
+        <div style="flex:1">
+          <div class="due-card">
+            <div style="display:flex;gap:12px;align-items:baseline;justify-content:space-between">
+              <div>
+                <div style="font-size:12px;color:var(--muted)">Your baby is due</div>
+                <div class="due-date" id="dueDate">—</div>
+                <div class="meta" id="gestText">—</div>
+              </div>
+            </div>
+            <div style="margin-top:10px;font-size:13px;color:var(--muted)" id="conceptionText">—</div>
+            <div style="margin-top:10px;font-size:13px;color:var(--muted)" id="windowTxt">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;color:var(--muted);font-size:13px">Tip: cycle length adjusts the estimated conception date; results are estimates only.</div>
+    </aside>
+
+    <!-- Right column: week-by-week timeline -->
+    <main class="panel" id="mainPanel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div>
+          <strong id="titleWeek">Weekly Development</strong>
+          <div style="color:var(--muted);font-size:13px">Tap a week to expand details</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <small style="color:var(--muted)">40 weeks</small>
+        </div>
+      </div>
+
+      <div class="timeline" id="timeline"></div>
+    </main>
+
+    <footer style="grid-column:1/-1">
+      <div style="color:var(--muted);font-size:13px">Disclaimer: Estimates only — not medical advice.</div>
+      <div>
+        <small style="color:var(--muted)">Built for microsite embed • Customize text & styles as needed</small>
+      </div>
+    </footer>
+  </div>
+
+<script>
+/* ---------- date utilities (UTC-midnight) ---------- */
+function toUTCDateFromInput(s){
+  if(!s) return null;
+  const d = new Date(s);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+}
+function addDaysUTC(date, days){
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  d.setUTCDate(d.getUTCDate() + days);
+  return d;
+}
+function daysBetweenUTC(a,b){
+  const aMs = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const bMs = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((bMs - aMs) / (1000*60*60*24));
+}
+function fmtDate(d){
+  if(!d) return '—';
+  return d.toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'});
+}
+function fmtMonthDay(d){
+  if(!d) return '—';
+  return d.toLocaleDateString(undefined,{month:'short',day:'2-digit'});
+}
+
+/* ---------- sample weekly descriptions (short) ---------- */
+/* Replace these strings with your full copy if you want exact long paragraphs */
+const weekText = [
+  "Conception window; fertilization occurs.", // week 1 (we'll treat weeks 1&2 combined)
+  "Implantation begins; pregnancy hormone (hCG) starts to rise.",
+  "Early embryo forms; pregnancy test may be positive.",
+  "Embryo's primitive structures forming.",
+  "Germ layers begin differentiation.",
+  "Heartbeat may be detectable by ultrasound.",
+  "Limb buds and facial features forming.",
+  "Respiratory structure development begins.",
+  "Baby ~1 inch; movement begins.",
+  "Major organs continue maturing.",
+  "Fingers/toes more defined; bones start.",
+  "Nervous system maturing; movements increase.",
+  "Fingerprints form; miscarriage risk falls.",
+  "Facial muscles practicing expressions.",
+  "Limbs lengthen; screening tests offered.",
+  "Heart pumps more blood; eyes working.",
+  "Skeleton hardening from cartilage.",
+  "Gender often visible on ultrasound.",
+  "Sensory organs developing; vernix forms.",
+  "Baby ~10 oz and growing fat stores.",
+  "Movement more coordinated; meconium forms.",
+  "Hearing develops; baby reacts to sound.",
+  "Organs and bones visible; surfactant starts.",
+  "Face formed; glucose screening recommended.",
+  "Baby gains fat and weight; hiccups.",
+  "Brain activity high; eyes begin opening.",
+  "Start talking to baby; taste buds working.",
+  "Brain triples weight; REM cycles begin.",
+  "Baby increasingly ready; bones harden.",
+  "Baby can breathe more easily; weight increasing.",
+  "Sleep cycles; Braxton Hicks may start.",
+  "Nails and hair developing; skin less transparent.",
+  "Fat layers fill baby out; lungs strengthening.",
+  "Kidneys/liver mature; weight gain continues.",
+  "Positions settle; baby considered early-term at 37.",
+  "Full term; baby prepared for birth.",
+  "Final fat deposition; lungs and brain finalize.",
+  "Ready to be born; due date reached."
+];
+/* ensure we have 40 entries — map missing to last */
+while(weekText.length < 40) weekText.push(weekText[weekText.length-1]);
+
+/* ---------- UI wiring ---------- */
+const mode = document.getElementById('calcMode');
+const lmpEl = document.getElementById('lmp'), cycleEl = document.getElementById('cycle');
+const conEl = document.getElementById('conception'), knownDueEl = document.getElementById('knownDue');
+const ultraW = document.getElementById('ultraW'), ultraD = document.getElementById('ultraD');
+const transEl = document.getElementById('transfer'), embAgeEl = document.getElementById('embAge');
+
+const blocks = { lmpBlock: document.getElementById('lmpBlock'), conBlock: document.getElementById('conBlock'),
+  dueBlock: document.getElementById('dueBlock'), ultraBlock: document.getElementById('ultraBlock'),
+  ivfBlock: document.getElementById('ivfBlock') };
+
+mode.addEventListener('change', ()=>{
+  // show/hide blocks
+  blocks.lmpBlock.style.display = mode.value === 'lmp' ? 'block' : 'none';
+  blocks.conBlock.style.display = mode.value === 'conception' ? 'block' : 'none';
+  blocks.dueBlock.style.display = mode.value === 'duedate' ? 'block' : 'none';
+  blocks.ultraBlock.style.display = mode.value === 'ultrasound' ? 'block' : 'none';
+  blocks.ivfBlock.style.display = mode.value === 'ivf' ? 'block' : 'none';
+});
+
+/* ---------- core calculation functions ---------- */
+function calcFromLMP(lmpStr, cycleLength){
+  const lmp = toUTCDateFromInput(lmpStr);
+  if(!lmp) return { error:'Enter LMP date' };
+  const due = addDaysUTC(lmp, 280);
+  const conception = addDaysUTC(lmp, Math.max(0, (parseInt(cycleLength||28) - 14)));
+  return { due, lmp, conception, method:'lmp' };
+}
+function calcFromConception(conStr){
+  const conc = toUTCDateFromInput(conStr);
+  if(!conc) return { error:'Enter conception date' };
+  const due = addDaysUTC(conc, 266);
+  // to convert to LMP-like weeks for consistent week numbering, approximate LMP = conception -14 days
+  const lmp = addDaysUTC(conc, -14);
+  return { due, lmp, conception:conc, method:'conception' };
+}
+function calcFromDue(duedStr){
+  const due = toUTCDateFromInput(duedStr);
+  if(!due) return { error:'Enter due date' };
+  const lmp = addDaysUTC(due, -280);
+  return { due, lmp, method:'duedate' };
+}
+function calcFromUltrasound(weeks, days){
+  const gestDays = (parseInt(weeks)||0)*7 + (parseInt(days)||0);
+  const remaining = 280 - gestDays;
+  const due = addDaysUTC(new Date(), remaining);
+  // estimate LMP = today - gestDays
+  const lmp = addDaysUTC(new Date(), -gestDays);
+  return { due, lmp, gestDays, method:'ultrasound' };
+}
+function calcFromIVF(transferStr, embryoAge){
+  const transfer = toUTCDateFromInput(transferStr);
+  if(!transfer) return { error:'Enter transfer date' };
+  const emb = parseInt(embryoAge)||0;
+  const due = addDaysUTC(transfer, Math.max(0, 266 - emb));
+  // approximate LMP = transfer - 14 - embryoAge
+  const lmp = addDaysUTC(transfer, -14 - emb);
+  return { due, lmp, conception:addDaysUTC(transfer, -emb), method:'ivf' };
+}
+
+/* ---------- render helpers ---------- */
+const progressArc = document.getElementById('progressArc');
+const pctText = document.getElementById('pctText');
+const dueDateEl = document.getElementById('dueDate'), gestTextEl = document.getElementById('gestText');
+const conceptionText = document.getElementById('conceptionText'), windowTxt = document.getElementById('windowTxt');
+const timeline = document.getElementById('timeline');
+
+function setProgress(percent){
+  const r = 48;
+  const circ = 2*Math.PI*r;
+  const dash = (percent/100) * circ;
+  progressArc.style.transition = 'stroke-dasharray 700ms cubic-bezier(.2,.9,.2,1)';
+  progressArc.setAttribute('stroke-dasharray', `${dash} ${circ}`);
+  pctText.innerText = Math.round(percent) + '%';
+}
+
+/* Build timeline UI for 40 weeks based on LMP */
+function buildTimeline(lmp){
+  timeline.innerHTML = '';
+  if(!lmp) return;
+  for(let w=1; w<=40; w++){
+    // week indexing: week 1 = days 0-6 from LMP (commonly weeks 1 & 2 are pre-conception but we'll keep 1..40)
+    const start = addDaysUTC(lmp, (w-1)*7);
+    const end = addDaysUTC(lmp, w*7 - 1);
+    const block = document.createElement('div');
+    block.className = 'week';
+    block.setAttribute('data-week', w);
+    const h = document.createElement('div');
+    h.style.flex='1';
+    h.innerHTML = `<h3>Week ${w}</h3>
+      <div class="dates">${fmtDate(start)} — ${fmtDate(end)}</div>
+      <p>${weekText[w-1] || ''}</p>`;
+    block.appendChild(h);
+    const badge = document.createElement('div');
+    badge.style.textAlign='right';
+    badge.innerHTML = `<div style="font-size:12px;color:var(--muted)">Trimester</div>
+                       <div style="font-weight:700">${getTrimester(w)}</div>`;
+    block.appendChild(badge);
+    block.addEventListener('click', ()=>{ // expand highlight
+      timeline.querySelectorAll('.week').forEach(x=>x.classList.remove('current'));
+      block.classList.add('current');
+      // show details region below the clicked block
+      const details = document.createElement('div');
+      details.className = 'details';
+      details.innerHTML = `<strong>Week ${w} • ${fmtDate(start)} — ${fmtDate(end)}</strong>
+        <div style="margin-top:6px">${(weekText[w-1]||'').replace(/\n/g,'<br>')}</div>
+        <div style="margin-top:8px"><a href="#" onclick="return false">Read our full post on week ${w} of pregnancy ></a></div>`;
+      // remove any existing details
+      timeline.querySelectorAll('.details').forEach(d=>d.remove());
+      // insert after this block
+      block.after(details);
+      // ensure visible
+      details.scrollIntoView({behavior:'smooth',block:'center'});
+    });
+    timeline.appendChild(block);
+  }
+}
+
+/* simple helper */
+function getTrimester(week){
+  if(week<=13) return '1st';
+  if(week<=27) return '2nd';
+  return '3rd';
+}
+
+/* ---------- main calculate & render ---------- */
+document.getElementById('calcBtn').addEventListener('click', ()=>{
+  let result;
+  const modeVal = mode.value;
+  if(modeVal === 'lmp') result = calcFromLMP(lmpEl.value, cycleEl.value);
+  else if(modeVal === 'conception') result = calcFromConception(conEl.value);
+  else if(modeVal === 'duedate') result = calcFromDue(knownDueEl.value);
+  else if(modeVal === 'ultrasound') result = calcFromUltrasound(ultraW.value, ultraD.value);
+  else if(modeVal === 'ivf') result = calcFromIVF(transEl.value, embAgeEl.value);
+
+  if(result.error){
+    alert(result.error);
+    return;
+  }
+
+  // compute gestational age in days and weeks (use today)
+  const today = new Date(); const todayUTC = new Date(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()));
+  const lmp = result.lmp;
+  if(!lmp){ alert('Error computing LMP'); return; }
+
+  const gestDays = daysBetweenUTC(lmp, todayUTC);
+  const gestWeeks = Math.floor(gestDays / 7);
+  const gestRem = gestDays % 7;
+  const due = result.due;
+  // progress percent, clamp 0..100
+  const pct = Math.max(0, Math.min(100, (gestDays / 280) * 100));
+
+  // render top cards
+  dueDateEl.innerText = fmtMonthDay(due) + '\n' + due.toLocaleDateString(undefined,{year:'numeric'});
+  gestTextEl.innerText = `You are currently in your ${ordinal(gestWeeks)} week of pregnancy (${gestWeeks} weeks + ${gestRem} days)`;
+  conceptionText.innerText = result.conception ? `Estimated date of conception: ${fmtDate(result.conception)}` : `Estimated conception (based on cycle length): ${fmtDate(addDaysUTC(lmp, parseInt(cycleEl.value||28)-14))}`;
+  windowTxt.innerText = `Typical delivery window: ${fmtDate(addDaysUTC(due,-14))} — ${fmtDate(addDaysUTC(due,14))}`;
+
+  setProgress(pct);
+
+  // Build timeline and highlight current week
+  buildTimeline(lmp);
+  // highlight current week card (indexing weeks from 1)
+  const currentWeekIndex = Math.max(1, Math.min(40, gestWeeks + 1)); // if 0..6 days => week 1; gestWeeks may be 0
+  const currentCard = timeline.querySelector(`.week[data-week="${currentWeekIndex}"]`);
+  if(currentCard){
+    currentCard.classList.add('current');
+    // auto open details for current
+    currentCard.click();
+  }
+});
+
+/* reset */
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  lmpEl.value = ''; cycleEl.value = 28; conEl.value = ''; knownDueEl.value = ''; ultraW.value = 12; ultraD.value = 0; transEl.value=''; embAgeEl.value=5;
+  timeline.innerHTML = ''; pctText.innerText='—'; progressArc.setAttribute('stroke-dasharray','0 1000');
+  dueDateEl.innerText='—'; gestTextEl.innerText='—'; conceptionText.innerText='—'; windowTxt.innerText='—';
+});
+
+/* helpers */
+function ordinal(n){
+  if(n===0) return '0th';
+  const rem = n % 10; const rem100 = n % 100;
+  if(rem===1 && rem100!==11) return n + 'st';
+  if(rem===2 && rem100!==12) return n + 'nd';
+  if(rem===3 && rem100!==13) return n + 'rd';
+  return n + 'th';
+}
+</script>
+</body>
+</html>
